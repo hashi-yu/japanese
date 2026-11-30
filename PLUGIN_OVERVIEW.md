@@ -1,21 +1,31 @@
-## What you get
+## できること
 
-Translates BB's interface into Japanese across the sidebar, thread headers, composer, menus, tooltips, keyboard shortcuts, and all settings pages. Technical terms such as Git branches, Worktree, and pull requests keep familiar developer phrasing, while plugin names and provider names stay in English so they match documentation and CLI commands.
+BB のサイドバー・ヘッダー・コンポーザー・メニュー・ツールチップ・キーボードショートカット・各種設定画面を日本語化します。ブランチや Worktree、プルリクエストなどの開発用語は馴染みのある表現を採用し、プラグイン名やプロバイダー名はドキュメントや CLI と一致するよう英語のまま維持します。
 
-## How it works
+## 仕組み
 
-- **Local dictionary and patterns**: Ships with over 300 exact UI phrases and 40 dynamic pattern rules covering relative timestamps, counts, file-type rows, usage percentages, and shortcut labels.
-- **Safe exclusions**: Skips chat transcripts, Markdown bodies, code blocks, diffs, terminals, and editor contents so your conversations and source code are never altered.
-- **Clean toggle and restore**: Turning the plugin off in Settings restores every replaced text node, attribute, and window title back to its original English text without reloading the server.
+- **内蔵辞書と動的パターン**: 900 語以上の完全一致辞書と 80 以上の正規表現パターンにより、相対時間・件数・ファイル拡張子・使用率・ショートカット表示までリアルタイムに翻訳します。
+- **安全な除外設計**: チャット本文・Markdown・コードブロック・差分・ターミナル・エディタの中身は翻訳対象から除外し、会話やソースコードに影響しません。
+- **即時切り替えと復元**: 設定画面からオフにすると、サーバーを再起動せずに元の英語テキスト・属性・ウィンドウタイトルへ復元します。
 
-## Settings & customization
+## 設定とカスタマイズ
 
-Open **Settings → Plugins → Japanese** to adjust behavior at any time:
+**設定 → プラグイン → Japanese** からいつでも調整できます。
 
-- **Enable Japanese UI**: Turn translation on or off immediately across open windows.
-- **Custom dictionary (JSON)**: Override any built-in translation or add new English-to-Japanese pairs in JSON format.
-- **Collect untranslated UI text**: Record English UI labels that are not yet in the dictionary and copy them as a ready-to-edit JSON template with one click.
+- **日本語化を有効にする**: 開いているウィンドウ全体で日本語化のオン / オフを即時切り替えられます。
+- **カスタム辞書 (JSON)**: 独自の英語→日本語の対訳を追加・上書きできます。
+- **未翻訳の UI テキストを収集する**: 辞書に未登録の UI 文言を自動記録し、1 クリックで JSON テンプレートとしてコピーできます。
 
-## Requirements & privacy
+## 動作要件とプライバシー
 
-Runs entirely inside your BB client using a bundled local dictionary. No external translation API, API key, or network call is required.
+内蔵のローカル辞書のみで完結して動作します。外部の翻訳 API・API キー・ネットワーク通信は一切不要です。
+
+---
+
+## English Overview
+
+Translates BB's interface into Japanese across the sidebar, thread headers, composer, menus, tooltips, keyboard shortcuts, and all settings pages. Plugin names, provider names, chat transcripts, code blocks, diffs, terminals, and editor contents remain untouched.
+
+- **Local dictionary & patterns**: Ships with 900+ exact UI phrases and 80+ dynamic pattern rules for timestamps, counts, file-type rows, usage percentages, and shortcut labels.
+- **Customizable**: Open **Settings → Plugins → Japanese** to toggle Japanese UI on/off with full DOM restoration, override translations with a custom JSON dictionary, or collect untranslated UI labels as a JSON template.
+- **Offline & private**: Runs entirely locally with no external translation API, API key, or network requests.

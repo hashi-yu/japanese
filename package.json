@@ -24,7 +24,7 @@
     "name": "Japanese",
     "description": "BB の UI（サイドバー・設定画面・メニュー・ショートカット等）を日本語化します。プラグイン名・プロバイダー名・チャット本文・コードはそのまま維持し、オフライン辞書とカスタム JSON 辞書に対応。 / Translates BB's UI into Japanese while keeping plugin names, providers, and chat untouched. Works offline with a built-in and custom JSON dictionary.",
     "branding": {
-      "icon": "Globe",
+      "icon": "./icons/japanese.svg",
       "logo": {
         "light": "./assets/icon-light.png",
         "dark": "./assets/icon-dark.png"

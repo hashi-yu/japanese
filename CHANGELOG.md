@@ -12,7 +12,7 @@
 - 訳語の修正: 「3件のファイルが変更」→「3件のファイルを変更」、「Deleted」→「削除済み」など。
 
 ### Changed
-- プラグインアイコンを `Globe` に変更。BB 0.50 のアイコンセットに `Languages` がなく、稲妻アイコンが表示されていたため。
+- アイコンとロゴを「びび」の新デザインに変更（`icons/japanese.svg`、`assets/icon-*.png`）。M PLUS Rounded 1c Black の字形を使用。旧設定の `Languages` は BB 0.50 のアイコンセットになく、稲妻アイコンが表示されていた。
 - MIT ライセンスを追加。
 - `screenshots/plugin-settings.png` を撮り直し。
 - 自分の書き換えで発生した DOM 変更を `takeRecords()` で捨て、無駄な再処理をなくした。

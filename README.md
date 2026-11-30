@@ -62,3 +62,5 @@ bb plugin install .
 ## ライセンス / License
 
 [MIT](LICENSE)
+
+アイコンとロゴには [M PLUS Rounded 1c](https://fonts.google.com/specimen/M+PLUS+Rounded+1c)（SIL Open Font License 1.1）の字形を使っています。

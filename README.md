@@ -1,27 +1,46 @@
 # Japanese
 
-BB の UI を静的辞書（バランス型）とカスタム辞書で日本語化するプラグインです。
+[BB](https://getbb.app) の UI を日本語化するプラグインです。サイドバー・設定画面・メニュー・ツールチップ・キーボードショートカットなどを日本語で表示しつつ、プラグイン名・プロバイダー名・チャット本文・コードはそのまま維持します。
 
-## 特徴
+*A Japanese UI localization plugin for [BB](https://getbb.app). Translates menus, sidebars, tooltips, shortcuts, and settings into Japanese while keeping plugin names, provider names, chat transcripts, and code untouched.*
 
-- **即時・オフライン動作**: 外部 API を使わず、内蔵の対訳辞書と正規表現パターンでリアルタイムに日本語化します。
-- **安全な除外設計**: チャット本文・コードブロック・エディタ・ターミナル・入力欄の中身は翻訳対象から除外します。
-- **完全復元**: 設定でオフにしたりプラグインを無効化すると、書き換えたテキストを元の英語に復元します。
-- **カスタム辞書対応**: 設定画面の「カスタム辞書 (JSON)」で独自の訳語を追加・上書きできます。
-- **未翻訳テキスト収集モード**: 辞書にない UI 文言を記録し、JSON テンプレートとしてコピーできます。
+![Settings](screenshots/settings-general.png)
 
-## 設定項目
+## インストール / Installation
+
+BB のマーケットプレイス（**プラグイン → ブラウズ**）から **Japanese** をインストールするか、CLI で直接インストールできます。
+
+```bash
+bb plugin install https://github.com/hashi-yu/japanese
+```
+
+## 特徴 / Features
+
+- **オフライン・即時動作**: 内蔵のローカル辞書とパターンルールのみで動作し、外部の翻訳 API や API キーは不要です。
+- **プラグイン名・会話内容を保護**: プラグイン名・プロバイダー名・チャット本文・Markdown・コード・差分・ターミナル・エディタの中身は翻訳対象から除外します。
+- **いつでも元に戻せる**: 設定からオフにすると、書き換えた UI テキストを元の英語に復元します。
+- **カスタム辞書対応**: 好みの訳語を追加・上書きできます。
+- **未翻訳テキスト収集モード**: 辞書にない UI 文言を一覧で収集し、JSON テンプレートとしてコピーできます。
+
+## 設定 / Settings
 
 BB の **設定 → プラグイン → Japanese** から変更できます。
 
-- **日本語化を有効にする** (`enabled`, デフォルト: `true`)
-- **未翻訳の UI テキストを収集する** (`collectUntranslated`, デフォルト: `false`)
-- **カスタム辞書 (JSON)** (`customDictionary`, デフォルト: `{}`)
+- **日本語化を有効にする**: 日本語化のオン / オフを切り替えます（デフォルト: オン）
+- **未翻訳の UI テキストを収集する**: 未登録の UI 文言を記録し、設定画面から JSON でコピーできるようにします（デフォルト: オフ）
+- **カスタム辞書 (JSON)**: 独自の英語→日本語の対訳を指定します
 
-## 開発・ビルド
+```json
+{
+  "New thread": "新規スレッド",
+  "Settings": "環境設定"
+}
+```
+
+## 開発 / Development
 
 ```bash
-cd japanese
+npm install
 bb plugin build
 bb plugin install .
 ```

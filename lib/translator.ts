@@ -4,7 +4,7 @@ import {
   normalizeLookupKey,
   parseCustomDictionary,
   translateText,
-} from "./dictionary";
+} from "./dictionary.ts";
 
 export interface TranslatorConfig {
   enabled: boolean;
@@ -51,7 +51,8 @@ const EXCLUDED_ANCESTOR_SELECTOR = [
   "[data-japanese-ui-ignore='true']",
   "[contenteditable='true']",
   "[contenteditable='']",
-  "a[href^='/settings/plugins/']",
+  // 設定サイドバーのプラグイン名リンク（「Plugin details」などの戻るリンクは訳す）
+  "[data-sidebar='content'] a[href^='/settings/plugins/']",
   ".prose",
   ".markdown-body",
   ".xterm",
@@ -60,7 +61,24 @@ const EXCLUDED_ANCESTOR_SELECTOR = [
   "[data-bb-diff]",
   "[data-bb-source]",
   "[data-message-content]",
+  // スレッド名（サイドバー・チャットヘッダー）はユーザー入力なので翻訳しない
+  ".bb-thread-title",
+  "[data-sidebar-thread-id]",
 ].join(",");
+
+/**
+ * チャット本文（Markdown）とコード。テキストは祖先までさかのぼって除外するが、
+ * 中に置かれたボタン（コードブロックの「折り返し」など）の属性は翻訳する。
+ */
+const CONTENT_SELECTOR = [
+  "[data-markdown-preview]",
+  "pre",
+  "code",
+  "kbd",
+  "samp",
+].join(",");
+
+const CONTENT_CONTROL_SELECTOR = "button,[role='button']";
 
 const UI_CHROME_SELECTOR = [
   "button",
@@ -93,6 +111,14 @@ const UI_CHROME_SELECTOR = [
 
 const TRANSLATABLE_ATTRS = ["placeholder", "title", "aria-label"] as const;
 const MAX_UNTRANSLATED = 500;
+const UNTRANSLATED_STORAGE_KEY = "japanese-ui:untranslated";
+const PLUGIN_DETAILS_SUFFIX = " plugin details";
+const PLUGIN_CARD_MAX_DEPTH = 8;
+
+/** document.title にユーザー入力（スレッド名）が入るページ */
+function isUserTitledPage(): boolean {
+  return typeof location !== "undefined" && location.pathname.startsWith("/threads/");
+}
 
 export function isCandidateUntranslatedUiText(text: string): boolean {
   const normalized = normalizeLookupKey(text);
@@ -126,7 +152,7 @@ class JapaneseUiTranslator {
   private titleRecord: TrackRecord | null = null;
   private pendingNodes = new Set<Node>();
   private flushScheduled = false;
-  private isApplying = false;
+  private persistTimer: ReturnType<typeof setTimeout> | null = null;
 
   private translatedTextCount = 0;
   private translatedAttrCount = 0;
@@ -169,7 +195,53 @@ class JapaneseUiTranslator {
   clearUntranslated(): void {
     if (this.untranslatedSet.size === 0) return;
     this.untranslatedSet.clear();
+    this.persistUntranslated();
     this.emit();
+  }
+
+  private loadUntranslated(): void {
+    try {
+      const raw = globalThis.localStorage?.getItem(UNTRANSLATED_STORAGE_KEY);
+      if (!raw) return;
+      const parsed: unknown = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return;
+      for (const item of parsed) {
+        if (typeof item !== "string") continue;
+        if (this.untranslatedSet.size >= MAX_UNTRANSLATED) break;
+        this.untranslatedSet.add(item);
+      }
+    } catch {
+      // 壊れた保存データは無視する
+    }
+  }
+
+  private persistUntranslated(): void {
+    if (this.persistTimer !== null) return;
+    this.persistTimer = setTimeout(() => {
+      this.persistTimer = null;
+      try {
+        const storage = globalThis.localStorage;
+        if (!storage) return;
+        if (this.untranslatedSet.size === 0) {
+          storage.removeItem(UNTRANSLATED_STORAGE_KEY);
+        } else {
+          storage.setItem(
+            UNTRANSLATED_STORAGE_KEY,
+            JSON.stringify(Array.from(this.untranslatedSet)),
+          );
+        }
+      } catch {
+        // ストレージが使えない環境では保存しない
+      }
+    }, 1000);
+  }
+
+  private recordUntranslated(source: string): boolean {
+    const normalized = normalizeLookupKey(source);
+    if (this.untranslatedSet.has(normalized)) return false;
+    this.untranslatedSet.add(normalized);
+    this.persistUntranslated();
+    return true;
   }
 
   updateConfig(next: Partial<TranslatorConfig>): void {
@@ -216,6 +288,7 @@ class JapaneseUiTranslator {
 
     this.mounted = true;
     const root = document.body;
+    this.loadUntranslated();
 
     if (this.config.enabled) {
       this.translateTree(root);
@@ -224,7 +297,7 @@ class JapaneseUiTranslator {
 
     if (document.head) {
       const titleObserver = new MutationObserver(() => {
-        if (this.isApplying || !this.config.enabled) return;
+        if (!this.config.enabled) return;
         this.translateDocumentTitle();
       });
       titleObserver.observe(document.head, {
@@ -236,7 +309,7 @@ class JapaneseUiTranslator {
     }
 
     const observer = new MutationObserver((mutations) => {
-      if (this.isApplying || !this.config.enabled) return;
+      if (!this.config.enabled) return;
       for (const mutation of mutations) {
         if (mutation.type === "characterData") {
           this.pendingNodes.add(mutation.target);
@@ -295,19 +368,15 @@ class JapaneseUiTranslator {
       const batch = Array.from(this.pendingNodes);
       this.pendingNodes.clear();
       let changed = false;
-      this.isApplying = true;
-      try {
-        for (const node of batch) {
-          if (!node.isConnected) continue;
-          if (node.nodeType === Node.TEXT_NODE) {
-            if (this.processTextNode(node as Text)) changed = true;
-          } else if (node.nodeType === Node.ELEMENT_NODE) {
-            if (this.processElementSubtree(node as Element)) changed = true;
-          }
+      for (const node of batch) {
+        if (!node.isConnected) continue;
+        if (node.nodeType === Node.TEXT_NODE) {
+          if (this.processTextNode(node as Text)) changed = true;
+        } else if (node.nodeType === Node.ELEMENT_NODE) {
+          if (this.processElementSubtree(node as Element)) changed = true;
         }
-      } finally {
-        this.isApplying = false;
       }
+      this.discardOwnMutations();
       if (changed) {
         this.emit();
       }
@@ -320,6 +389,43 @@ class JapaneseUiTranslator {
     }
   }
 
+  /**
+   * 自分の書き換えで発生した MutationRecord を捨てる。
+   * 書き換えは同期的に行うため、この時点で溜まっている記録はすべて自分由来。
+   */
+  private discardOwnMutations(): void {
+    this.observer?.takeRecords();
+  }
+
+  /** タイトル書き換えは <head> だけを変えるので、body 側の記録は残す */
+  private discardOwnTitleMutations(): void {
+    this.titleObserver?.takeRecords();
+  }
+
+  private originalAttr(el: Element, attr: string): string | null {
+    const current = el.getAttribute(attr);
+    const record = this.attrRecords.get(el)?.get(attr);
+    return record && current === record.applied ? record.original : current;
+  }
+
+  /** プラグイン一覧カードのタイトル行（プラグイン名）か */
+  private isPluginCardTitle(el: Element): boolean {
+    let node: Element | null = el;
+    for (let depth = 0; node && depth < PLUGIN_CARD_MAX_DEPTH; depth++) {
+      const parent: Element | null = node.parentElement;
+      if (!parent) return false;
+      const details = parent.querySelector(":scope > button[aria-label]");
+      if (details && details !== node) {
+        const label = this.originalAttr(details, "aria-label") ?? "";
+        if (label.endsWith(PLUGIN_DETAILS_SUFFIX)) {
+          return details.nextElementSibling === node;
+        }
+      }
+      node = parent;
+    }
+    return false;
+  }
+
   private isExcludedElement(el: Element | null): boolean {
     if (!el) return true;
     if (el.closest(EXCLUDED_ANCESTOR_SELECTOR) !== null) return true;
@@ -330,16 +436,9 @@ class JapaneseUiTranslator {
     if (!el) return true;
     if (EXCLUDED_TEXT_TAGS.has(el.tagName)) return true;
     if (this.isExcludedElement(el)) return true;
+    if (el.closest(CONTENT_SELECTOR) !== null) return true;
     // プラグイン一覧カードのタイトル行（プラグイン名）は英語のまま維持する
-    const cardHeader = el.closest(".row-start-1");
-    if (
-      cardHeader?.parentElement?.querySelector(
-        ":scope > button[aria-label*='plugin details'], :scope > button[aria-label*='プラグイン詳細']",
-      )
-    ) {
-      return true;
-    }
-    return false;
+    return this.isPluginCardTitle(el);
   }
 
   private processTextNode(node: Text): boolean {
@@ -380,13 +479,10 @@ class JapaneseUiTranslator {
       this.untranslatedSet.size < MAX_UNTRANSLATED &&
       parent !== null &&
       parent.closest(UI_CHROME_SELECTOR) !== null &&
-      isCandidateUntranslatedUiText(source)
+      isCandidateUntranslatedUiText(source) &&
+      this.recordUntranslated(source)
     ) {
-      const normalized = normalizeLookupKey(source);
-      if (!this.untranslatedSet.has(normalized)) {
-        this.untranslatedSet.add(normalized);
-        return true;
-      }
+      return true;
     }
 
     return false;
@@ -394,6 +490,12 @@ class JapaneseUiTranslator {
 
   private processElementAttributes(el: Element): boolean {
     if (this.isExcludedElement(el)) return false;
+    if (
+      el.closest(CONTENT_SELECTOR) !== null &&
+      !el.matches(CONTENT_CONTROL_SELECTOR)
+    ) {
+      return false;
+    }
 
     let changed = false;
     let map = this.attrRecords.get(el);
@@ -429,13 +531,10 @@ class JapaneseUiTranslator {
       } else if (
         this.config.collectUntranslated &&
         this.untranslatedSet.size < MAX_UNTRANSLATED &&
-        isCandidateUntranslatedUiText(source)
+        isCandidateUntranslatedUiText(source) &&
+        this.recordUntranslated(source)
       ) {
-        const normalized = normalizeLookupKey(source);
-        if (!this.untranslatedSet.has(normalized)) {
-          this.untranslatedSet.add(normalized);
-          changed = true;
-        }
+        changed = true;
       }
     }
 
@@ -472,16 +571,12 @@ class JapaneseUiTranslator {
   }
 
   private translateTree(root: Element): void {
-    this.isApplying = true;
-    try {
-      this.processElementSubtree(root);
-    } finally {
-      this.isApplying = false;
-    }
+    // ツリー全体を処理するので、溜まっていた記録を捨てても取りこぼしはない
+    this.processElementSubtree(root);
+    this.discardOwnMutations();
   }
 
   private restoreTree(root: Element): void {
-    this.isApplying = true;
     try {
       const textWalker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
       let txtNode = textWalker.nextNode();
@@ -517,7 +612,7 @@ class JapaneseUiTranslator {
         elNode = elementWalker.nextNode();
       }
     } finally {
-      this.isApplying = false;
+      this.discardOwnMutations();
     }
   }
 
@@ -529,19 +624,14 @@ class JapaneseUiTranslator {
       this.titleRecord && current === this.titleRecord.applied
         ? this.titleRecord.original
         : current;
-    const { translated, matched } = translateText(
-      source,
-      this.customDictionary,
-    );
+    const { translated, matched } = isUserTitledPage()
+      ? { translated: source, matched: false }
+      : translateText(source, this.customDictionary);
     if (matched) {
       this.titleRecord = { original: source, applied: translated };
       if (document.title !== translated) {
-        this.isApplying = true;
-        try {
-          document.title = translated;
-        } finally {
-          this.isApplying = false;
-        }
+        document.title = translated;
+        this.discardOwnTitleMutations();
       }
     } else if (this.titleRecord && current === this.titleRecord.applied) {
       this.restoreDocumentTitle();
@@ -551,12 +641,8 @@ class JapaneseUiTranslator {
   private restoreDocumentTitle(): void {
     if (typeof document === "undefined" || !this.titleRecord) return;
     if (document.title === this.titleRecord.applied) {
-      this.isApplying = true;
-      try {
-        document.title = this.titleRecord.original;
-      } finally {
-        this.isApplying = false;
-      }
+      document.title = this.titleRecord.original;
+      this.discardOwnTitleMutations();
     }
     this.titleRecord = null;
   }

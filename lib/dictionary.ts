@@ -1,4 +1,4 @@
-import { SETTINGS_DICTIONARY } from "./settings-dictionary";
+import { SETTINGS_DICTIONARY } from "./settings-dictionary.ts";
 
 /**
  * BB UI 日本語化辞書（バランス型）
@@ -292,7 +292,7 @@ const CORE_DICTIONARY: Readonly<Record<string, string>> = {
   "Untracked": "未追跡",
   "Modified": "変更",
   "Added": "追加",
-  "Deleted": "削除",
+  "Deleted": "削除済み",
   "Renamed": "名前変更",
   "Viewed": "確認済み",
   "Mark as viewed": "確認済みにする",
@@ -537,8 +537,8 @@ export const PATTERN_RULES: readonly PatternRule[] = [
   { regex: /^(\d+)\s+minutes?$/i, replace: (_, n) => `${n}分` },
   { regex: /^(\d+)\s+hours?$/i, replace: (_, n) => `${n}時間` },
   { regex: /^(\d+)\s+days?$/i, replace: (_, n) => `${n}日` },
-  { regex: /^Updated\s+(.+)$/, replace: (_, rest) => `更新: ${rest}` },
-  { regex: /^Refreshed\s+(.+)$/, replace: (_, ts) => `最終更新: ${ts}` },
+  { regex: /^Updated\s+(.+)$/, replace: (_, rest) => `更新: ${translateFragment(rest)}` },
+  { regex: /^Refreshed\s+(.+)$/, replace: (_, ts) => `最終更新: ${translateFragment(ts)}` },
   { regex: /^Resets in (\d+) hr (\d+) min$/, replace: (_, h, m) => `リセットまで ${h}時間${m}分` },
   { regex: /^Resets in (\d+) hr$/, replace: (_, h) => `リセットまで ${h}時間` },
   { regex: /^Resets in (\d+) min$/, replace: (_, m) => `リセットまで ${m}分` },
@@ -547,8 +547,8 @@ export const PATTERN_RULES: readonly PatternRule[] = [
   { regex: /^([\d.]+)%\s+used$/, replace: (_, pct) => `${pct}% 使用済み` },
   { regex: /^Context window (\d+)% used$/, replace: (_, pct) => `コンテキストウィンドウ ${pct}% 使用` },
   { regex: /^(\d+)\s+updates?\s+available$/i, replace: (_, n) => `${n}件のアップデートあり` },
-  { regex: /^(\d+)\s+files?\s+changed$/i, replace: (_, n) => `${n}件のファイルが変更` },
-  { regex: /^(\d+)\s+changed\s+files?$/i, replace: (_, n) => `${n}件の変更ファイル` },
+  { regex: /^(\d+)\s+files?\s+changed$/i, replace: (_, n) => `${n}件のファイルを変更` },
+  { regex: /^(\d+)\s+changed\s+files?$/i, replace: (_, n) => `変更ファイル ${n}件` },
   { regex: /^(\d+)\s+threads?$/i, replace: (_, n) => `${n}件のスレッド` },
   { regex: /^(\d+)\s+projects?$/i, replace: (_, n) => `${n}件のプロジェクト` },
   { regex: /^(\d+)\s+of\s+(\d+)\s+machines?$/i, replace: (_, a, b) => `${b}台中 ${a}台のマシン` },
@@ -605,8 +605,8 @@ export const PATTERN_RULES: readonly PatternRule[] = [
   { regex: /^Thought \((.+)\)$/, replace: (_, dur) => `思考 (${dur})` },
 
   // 検索・フィルター系
-  { regex: /^Search\s+(.+)\.\.\.$/, replace: (_, target) => `${target}を検索...` },
-  { regex: /^Filter\s+(.+)\.\.\.$/, replace: (_, target) => `${target}を絞り込み...` },
+  { regex: /^Search\s+(.+)\.\.\.$/, replace: (_, target) => `${target} を検索...` },
+  { regex: /^Filter\s+(.+)\.\.\.$/, replace: (_, target) => `${target} を絞り込み...` },
 
   // 確認ダイアログ系
   { regex: /^Delete\s+"(.+)"\?$/, replace: (_, name) => `「${name}」を削除しますか？` },
@@ -614,6 +614,11 @@ export const PATTERN_RULES: readonly PatternRule[] = [
   { regex: /^Remove\s+"(.+)"\?$/, replace: (_, name) => `「${name}」を削除しますか？` },
   { regex: /^Open\s+with\s+(.+)$/, replace: (_, app) => `${app} で開く` },
 ];
+
+/** パターンのキャプチャ部分（"3m ago" など）を標準辞書で訳す */
+function translateFragment(fragment: string): string {
+  return translateText(fragment).translated;
+}
 
 export function parseCustomDictionary(raw: string): Record<string, string> {
   if (!raw || raw.trim() === "") return {};
@@ -672,8 +677,9 @@ export function translateText(
     return { translated: `${leading}${exactHit}${trailing}`, matched: true };
   }
 
-  // 3. 大文字小文字を無視したフォールバック（4文字以上）
-  if (normalized.length >= 4) {
+  // 3. 大文字小文字を無視したフォールバック（4文字以上・大文字を含む UI 表記のみ）
+  //    すべて小文字の語はユーザー入力やコード由来であることが多いため対象外
+  if (normalized.length >= 4 && /[A-Z]/.test(normalized)) {
     const lowerHit = LOWER_DICTIONARY[normalized.toLowerCase()];
     if (lowerHit !== undefined) {
       return { translated: `${leading}${lowerHit}${trailing}`, matched: true };

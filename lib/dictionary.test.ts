@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  EXACT_DICTIONARY,
   normalizeLookupKey,
   parseCustomDictionary,
   translateText,
-} from "./dictionary";
-import { isCandidateUntranslatedUiText } from "./translator";
+} from "./dictionary.ts";
+import { isCandidateUntranslatedUiText } from "./translator.ts";
 
 test("完全一致辞書で UI 文言を翻訳し、前後の空白を保持する", () => {
   assert.deepEqual(translateText("New thread"), {
@@ -20,7 +21,7 @@ test("完全一致辞書で UI 文言を翻訳し、前後の空白を保持す�
 
 test("パターン辞書で動的メッセージを翻訳する", () => {
   assert.deepEqual(translateText("3 files changed"), {
-    translated: "3件のファイルが変更",
+    translated: "3件のファイルを変更",
     matched: true,
   });
   assert.deepEqual(translateText("12m ago"), {
@@ -102,4 +103,41 @@ test("未翻訳候補フィルタは URL やコード・日本語を除外する
   assert.equal(isCandidateUntranslatedUiText("thr_abc123"), false);
   assert.equal(isCandidateUntranslatedUiText("a1b2c3d4e5"), false);
   assert.equal(normalizeLookupKey("  foo   bar  "), "foo bar");
+});
+
+test("パターンのキャプチャ部分も標準辞書で訳す", () => {
+  assert.deepEqual(translateText("Updated 3m ago"), {
+    translated: "更新: 3分前",
+    matched: true,
+  });
+  assert.deepEqual(translateText("Refreshed Just now"), {
+    translated: "最終更新: たった今",
+    matched: true,
+  });
+});
+
+test("大文字小文字の揺れ吸収は大文字を含む UI 表記に限る", () => {
+  assert.equal(translateText("Toggle Sidebar").matched, true);
+  // すべて小文字の語はユーザー入力（スレッド名やブランチ名）の可能性が高い
+  assert.equal(translateText("home").matched, false);
+  assert.equal(translateText("settings").matched, false);
+});
+
+test("長音の表記ルールが辞書全体で揃っている（GLOSSARY.md 参照）", () => {
+  const values = Object.values(EXACT_DICTIONARY).join("\n");
+  const forbidden: Array<[RegExp, string]> = [
+    [/サーバ(?!ー)/, "サーバー"],
+    [/ユーザ(?!ー)/, "ユーザー"],
+    [/プロバイダ(?!ー)/, "プロバイダー"],
+    [/フォルダー/, "フォルダ"],
+    [/コンピューター/, "コンピュータ"],
+    [/ブラウザー/, "ブラウザ"],
+    [/エディター/, "エディタ"],
+    [/メモリー/, "メモリ"],
+    [/カテゴリー/, "カテゴリ"],
+  ];
+  for (const [pattern, preferred] of forbidden) {
+    const hit = values.match(new RegExp(`.{0,20}${pattern.source}.{0,20}`));
+    assert.equal(hit, null, `「${preferred}」に統一してください: ${hit?.[0]}`);
+  }
 });

@@ -37,10 +37,28 @@ BB の **設定 → プラグイン → Japanese** から変更できます。
 }
 ```
 
+特定の標準訳を使わずに英語のまま表示したいときは、同じ英語を値に指定します。
+
+```json
+{
+  "Diff": "Diff"
+}
+```
+
+収集した未翻訳テキストはブラウザの `localStorage` に保存され、リロードしても残ります。「クリア」で消去できます。
+
 ## 開発 / Development
 
 ```bash
 npm install
+npm test           # 辞書のユニットテスト
+npm run typecheck  # 型チェック
 bb plugin build
 bb plugin install .
 ```
+
+訳語を追加するときは [GLOSSARY.md](GLOSSARY.md) の表記ルールに従ってください。変更履歴は [CHANGELOG.md](CHANGELOG.md) にあります。
+
+## ライセンス / License
+
+[MIT](LICENSE)

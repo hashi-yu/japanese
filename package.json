@@ -1,7 +1,13 @@
 {
   "name": "japanese",
-  "version": "0.1.1",
+  "version": "0.1.2",
+  "license": "MIT",
   "type": "module",
+  "scripts": {
+    "test": "node --test --experimental-strip-types \"lib/**/*.test.ts\"",
+    "typecheck": "tsc --noEmit -p .",
+    "build": "bb plugin build"
+  },
   "keywords": [
     "bb-plugin",
     "japanese-language",
@@ -18,7 +24,7 @@
     "name": "Japanese",
     "description": "BB の UI（サイドバー・設定画面・メニュー・ショートカット等）を日本語化します。プラグイン名・プロバイダー名・チャット本文・コードはそのまま維持し、オフライン辞書とカスタム JSON 辞書に対応。 / Translates BB's UI into Japanese while keeping plugin names, providers, and chat untouched. Works offline with a built-in and custom JSON dictionary.",
     "branding": {
-      "icon": "Languages",
+      "icon": "Globe",
       "logo": {
         "light": "./assets/icon-light.png",
         "dark": "./assets/icon-dark.png"
@@ -37,7 +43,6 @@
     ]
   },
   "dependencies": {
-    "@radix-ui/react-checkbox": "^1.4.1",
     "@radix-ui/react-slot": "^1.5.0",
     "zod": "^4.6.5"
   },
@@ -47,25 +52,11 @@
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
-    "better-sqlite3": "^12.0.0",
-    "cron-parser": "^5.5.0",
-    "hono": "^4.11.9",
-    "typescript": "^5.7.0",
-    "@pierre/diffs": "~1.2.12",
-    "@radix-ui/react-alert-dialog": "^1.2.1",
-    "@radix-ui/react-context-menu": "^2.4.1",
-    "@radix-ui/react-dialog": "^1.3.1",
-    "@radix-ui/react-dropdown-menu": "^2.2.1",
-    "@radix-ui/react-hover-card": "^1.2.1",
-    "@radix-ui/react-menubar": "^1.2.1",
-    "@radix-ui/react-navigation-menu": "^1.4.1",
-    "@radix-ui/react-popover": "^1.3.1",
-    "@radix-ui/react-select": "^2.4.1",
-    "@radix-ui/react-tooltip": "^1.4.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "hono": "^4.11.9",
     "sonner": "^1.7.4",
     "tailwind-merge": "^3.7.0",
-    "vaul": "^1.1.2"
+    "typescript": "^5.7.0"
   }
 }
